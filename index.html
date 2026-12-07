@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klester Client</title>
+<meta name="description" content="El launcher de Minecraft Java Edition que prepara tu juego según cómo juegas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;box-sizing:border-box}
+:root{
+  --bg:#090b11; --bg2:#0e111b; --surface:#131726; --surface2:#1a1f33; --surface3:#222844;
+  --line:rgba(170,178,255,.11); --line2:rgba(170,178,255,.22);
+  --fg:#eceef8; --dim:#a0a7c4; --mute:#6a7190;
+  --accent:#8f80ff; --accent-ink:#0d0a24; --accent-soft:rgba(143,128,255,.14);
+  --ember:#ffb067; --ok:#5fe3a1; --bad:#ff7b7b;
+  --f-display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--f-body);
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+button,a,input,textarea{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;letter-spacing:-.01em}
+.mono{font-family:var(--f-mono);font-size:.82em;letter-spacing:0}
+.dim{color:var(--dim)} .mute{color:var(--mute)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.sm{width:16px;height:16px}
+
+/* ventana / contenedor principal */
+.app{position:relative;min-height:100vh;border-radius:22px;border:1px solid var(--line);overflow:hidden;
+  background:radial-gradient(1200px 700px at 12% -10%,#171a30 0%,transparent 60%),radial-gradient(900px 600px at 105% 110%,#1c1530 0%,transparent 55%),var(--bg2)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.35;pointer-events:none;animation:drift 26s ease-in-out infinite alternate}
+.blob.a{width:380px;height:380px;background:#5b4ad8;left:-90px;top:-60px}
+.blob.b{width:320px;height:320px;background:#d97a3a;right:-80px;bottom:-90px;opacity:.16;animation-duration:34s}
+@keyframes drift{to{transform:translate3d(60px,40px,0) scale(1.12)}}
+
+/* secciones */
+section{display:none}
+section.active{display:block;animation:screenIn .7s var(--ease) both}
+@keyframes screenIn{from{opacity:0;transform:translateY(14px) scale(.992);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+.rise{animation:rise .7s var(--ease) both;animation-delay:var(--d,0ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.float{animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-7px)}}
+
+/* navegación principal */
+nav{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;padding:16px clamp(16px,2.6vw,32px);border-bottom:1px solid var(--line);background:rgba(9,11,17,.6);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.nav-brand{display:flex;align-items:center;gap:12px}
+.nav-brand .logo{width:34px;height:34px}
+.nav-brand b{font-family:var(--f-display);font-size:20px;letter-spacing:-.02em}
+.nav-brand b span{color:var(--accent)}
+.nav-links{display:flex;gap:6px}
+.nav-link{padding:8px 14px;border-radius:10px;border:1px solid transparent;color:var(--dim);font-size:13px;font-weight:500;white-space:nowrap;transition:all .3s var(--ease)}
+.nav-link:hover{background:var(--surface2);color:var(--fg);border-color:var(--line2)}
+.nav-link[aria-current="page"]{color:#d6d0ff;border-color:rgba(143,128,255,.4);background:var(--accent-soft)}
+.nav-actions{display:flex;gap:8px}
+
+/* botones */
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:12px;
+  background:var(--surface2);border:1px solid var(--line);font-weight:500;transition:transform .3s var(--ease),background .3s,border-color .3s,box-shadow .3s}
+.btn:hover{background:var(--surface3);border-color:var(--line2);transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.btn.sm{height:34px;padding:0 12px;border-radius:10px;font-size:13px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.btn.primary:hover{background:#a094ff;box-shadow:0 10px 30px -10px rgba(143,128,255,.7)}
+.btn.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);transition:transform .9s var(--ease)}
+.btn.primary:hover::after{transform:translateX(120%)}
+.btn.ghost{background:transparent}
+.btn.done{background:rgba(95,227,161,.12);color:var(--ok);border-color:rgba(95,227,161,.3)}
+.btn.play{height:56px;padding:0 40px;font-size:17px;font-family:var(--f-display);font-weight:700;border-radius:16px;min-width:210px}
+.btn.icon{width:40px;height:40px;padding:0;display:grid;place-items:center}
+.icon-btn{width:34px;height:34px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mute);display:grid;place-items:center;transition:all .25s var(--ease)}
+.icon-btn:hover{background:var(--surface2);color:var(--fg)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);font-size:12px;color:var(--dim);white-space:nowrap}
+.pill.accent{background:var(--accent-soft);border-color:rgba(143,128,255,.3);color:#c9c2ff}
+.pill.ember{background:rgba(255,176,103,.1);border-color:rgba(255,176,103,.3);color:var(--ember)}
+.pill.ok{background:rgba(95,227,161,.1);border-color:rgba(95,227,161,.3);color:var(--ok)}
+.card{background-color:var(--surface);border:1px solid var(--line);border-radius:16px;transition:transform .45s var(--ease),border-color .3s,box-shadow .45s var(--ease)}
+.card:hover{border-color:var(--line2);transform:translateY(-2px);box-shadow:0 18px 40px -22px rgba(0,0,0,.8)}
+.logo{width:64px;height:64px}
+.logo .f1{fill:var(--accent)} .logo .f2{fill:#cfc8ff} .logo .f3{fill:#5a4bd6} .logo .f4{fill:var(--ember)} .logo .f5{fill:#7a6cf5}
+
+/* logo cristal */
+.crystal{width:64px;height:64px}
+
+/* ---------- HERO / INICIO ---------- */
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:clamp(22px,4vw,40px);border:1px solid var(--line2);
+  background:linear-gradient(120deg,rgba(143,128,255,.18),rgba(143,128,255,.04) 55%),var(--surface);display:flex;gap:28px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hero::before{content:"";position:absolute;right:-40px;top:-40px;width:260px;height:260px;background:conic-gradient(from 200deg,rgba(255,176,103,.22),transparent 40%,rgba(143,128,255,.3),transparent 80%);filter:blur(30px);animation:spin 40s linear infinite}
+.hero>*{position:relative}
+.hero-text{max-width:520px}
+.hero .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.hero h1{font-size:clamp(34px,6vw,56px);line-height:1.02}
+.hero p.lead{margin-top:14px;color:var(--dim);font-size:17px;max-width:46ch}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.hero-visual{width:min(340px,100%);height:260px;border-radius:20px;border:1px solid var(--line);background:var(--surface2);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.hero-visual::after{content:"KL";position:absolute;font-family:var(--f-display);font-weight:800;font-size:clamp(40px,8vw,110px);color:rgba(143,128,255,.12);letter-spacing:-.04em}
+.hero-visual .crystal{width:110px;height:110px;filter:drop-shadow(0 20px 40px rgba(143,128,255,.35))}
+.stats{margin-top:30px;display:flex;gap:26px;flex-wrap:wrap;color:var(--dim)}
+.stats b{color:var(--fg);font-family:var(--f-mono);font-weight:500;font-size:17px}
+
+/* ---------- CARACTERÍSTICAS ---------- */
+.sect{margin-top:34px}
+.sect>h2{font-size:clamp(24px,4vw,34px);margin-bottom:10px}
+.sect p.dim{color:var(--dim);margin-top:4px;max-width:60ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px;margin-top:20px}
+.feat{position:relative;overflow:hidden}
+.feat .cover{height:110px;border-radius:14px;background:linear-gradient(135deg,hsl(var(--h,250) 55% 38%),hsl(calc(var(--h,250) + 60) 50% 16%));position:relative;overflow:hidden}
+.feat .cover::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 14px,rgba(255,255,255,.04) 14px 15px)}
+.feat .oi{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:#c9c2ff;position:absolute;left:16px;bottom:16px;transform:translateY(50%);transition:transform .5s var(--ease)}
+.feat:hover .oi{transform:translateY(50%) rotate(-6deg) scale(1.06)}
+.feat h3{font-size:19px;margin-top:16px;font-family:var(--f-display)}
+.feat p{color:var(--dim);font-size:14px;margin-top:6px;line-height:1.5}
+.feat ul{list-style:none;padding:0;margin:14px 0 0;color:var(--mute);font-size:13.5px}
+.feat ul li{margin:6px 0;display:flex;align-items:center;gap:10px}
+.feat ul li .ic{color:var(--accent);flex:none}
+
+/* ---------- CAPTURAS ---------- */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px;margin-top:20px}
+.gcap{position:relative;overflow:hidden;border-radius:18px;border:1px solid var(--line);background:var(--surface);aspect-ratio:16/9;display:flex;flex-direction:column;transition:transform .45s var(--ease),border-color .3s,box-shadow .45s var(--ease)}
+.gcap:hover{border-color:var(--line2);transform:translateY(-4px);box-shadow:0 24px 50px -26px #000}
+.gcap .thumb{position:relative;width:100%;height:100%;background:linear-gradient(135deg,hsl(var(--h,200) 55% 38%),hsl(calc(var(--h,200) + 55) 52% 16%));overflow:hidden}
+.gcap .thumb::after{content:"";position:absolute;inset:-20%;background:linear-gradient(135deg,rgba(143,128,255,.25),transparent 45%,rgba(255,176,103,.15) 80%);opacity:0;transition:opacity .5s var(--ease)}
+.gcap:hover .thumb::after{opacity:1}
+.gcap .thumb span{position:absolute;right:14px;bottom:-30px;font-family:var(--f-display);font-weight:800;font-size:72px;line-height:1;color:rgba(255,255,255,.12);transition:transform .6s var(--ease)}
+.gcap:hover .thumb span{transform:translate(-6px,-6px) rotate(-4deg)}
+.gcap .body{padding:14px 16px 16px;flex:1;display:grid;gap:6px;align-content:start}
+.gcap h4{font-size:16px;font-family:var(--f-display)}
+.gcap p{color:var(--dim);font-size:13px;margin-top:2px}
+
+/* ---------- DESCARGAS ---------- */
+.versions{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.vrow{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:14px;background:var(--surface);border:1px solid var(--line);transition:transform .3s var(--ease),border-color .3s}
+.vrow:hover{border-color:var(--line2);transform:translateY(-2px)}
+.vrow .tag{width:88px;text-align:right;font-family:var(--f-mono);font-weight:600;color:var(--fg);font-size:15px}
+.vrow .bar{flex:1;height:8px;border-radius:6px;background:var(--surface3);overflow:hidden;position:relative}
+.vrow .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),#c9c2ff);transition:width .6s var(--ease);border-radius:6px}
+.vrow .right{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.vrow .right .dim{font-size:12.5px}
+
+/* ---------- CONTACTO ---------- */
+.contact{display:flex;gap:22px;flex-wrap:wrap;margin-top:22px}
+.contact .card{flex:1;min-width:260px;display:flex;flex-direction:column;gap:12px;padding:22px}
+.contact h3{font-size:20px}
+.contact .row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.contact .row .ic{color:var(--accent);flex:none}
+.contact .row .txt{flex:1;min-width:0}
+.contact .row b{display:block;color:var(--fg)}
+.contact .row span{color:var(--dim);font-size:13px}
+.contact .email{font-family:var(--f-mono);font-weight:600;color:var(--accent);text-decoration:none}
+.contact .email:hover{color:#a094ff;text-decoration:underline}
+.socials{display:flex;gap:10px;margin-top:6px}
+.social{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);display:grid;place-items:center;color:var(--dim);transition:all .3s var(--ease)}
+.social:hover{border-color:var(--line2);color:var(--fg);transform:translateY(-2px)}
+
+/* ---------- LEGAL ---------- */
+.legal{max-width:760px;margin:0 auto}
+.legal .card{padding:26px}
+.legal h3{font-size:20px;margin-bottom:8px}
+.legal p{color:var(--dim);font-size:14px;line-height:1.6;margin-top:8px}
+.legal a{color:var(--accent);text-decoration:none}
+.legal a:hover{text-decoration:underline}
+.legal ul{list-style:none;padding:0;margin:16px 0 0;color:var(--dim);font-size:13.5px}
+.legal ul li{margin:7px 0;display:flex;align-items:flex-start;gap:10px}
+.legal ul li .ic{color:var(--accent);margin-top:2px;flex:none}
+
+/* footer */
+footer{border-top:1px solid var(--line);margin-top:40px;padding:30px clamp(16px,2.6vw,32px);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+footer .small{color:var(--mute);font-size:12px}
+footer .links{display:flex;gap:18px}
+footer a{color:var(--dim);text-decoration:none;font-size:13px}
+footer a:hover{color:var(--fg)}
+footer .mono{letter-spacing:0}
+
+/* scroll reveal */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.visible{opacity:1;transform:none}
+
+@media (max-width:760px){
+  .nav-links{display:none}
+  .hero{flex-direction:column;align-items:flex-start;gap:20px}
+  .hero-visual{width:100%;height:220px}
+  .hero-actions{width:100%;justify-content:center}
+  .hero-actions .btn{width:100%}
+  .contact{flex-direction:column}
+  footer{flex-direction:column;align-items:flex-start;gap:14px}
+  footer .links{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+<symbol id="i-swords" viewBox="0 0 24 24"><path d="M5 5l11 11M19 5L8 16M14 18l3 3M10 18l-3 3M3 3l3 1-1 3M21 3l-3 1 1 3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M12 21v-8M12 13c-4 0-6-3-6-7 4 0 6 2 6 7zM12 13c0-5 2-7 6-7 0 4-2 7-6 7z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-arrow-l" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" style="fill:currentColor"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-crystal" viewBox="0 0 64 64">
+  <polygon class="f3" points="32,4 44,20 32,60 20,20"/>
+  <polygon class="f2" points="32,4 44,20 32,24 20,20"/>
+  <polygon class="f1" points="32,24 44,20 32,60"/>
+  <polygon class="f5" points="14,30 22,26 26,50 18,52"/>
+  <polygon class="f4" points="50,34 58,40 50,54 44,46"/>
+</symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M13 2V6h2L13 2zM5 7H4v12c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V7c0-1.1-.9-2-2-2H9"/></symbol>
+<symbol id="i-gavel" viewBox="0 0 24 24"><path d="M15.4 13.5 12 17l-2.3 2.3L4 17l6-6zM4.5 9.7L6 11H4zM19 3l-5.5 5.5L19 14z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+</defs>
+</svg>
+
+<div class="app">
+  <div class="blob a"></div><div class="blob b"></div>
+
+  <nav>
+    <div class="nav-brand">
+      <svg class="logo crystal"><use href="#i-crystal"/></svg>
+      <b>Klester<span>Client</span></b>
+    </div>
+    <div class="nav-links">
+      <a class="nav-link" href="#inicio" aria-current="page">Inicio</a>
+      <a class="nav-link" href="#caracteristicas">Características</a>
+      <a class="nav-link" href="#capturas">Capturas</a>
+      <a class="nav-link" href="#descargas">Descargas</a>
+      <a class="nav-link" href="#contacto">Contacto</a>
+      <a class="nav-link" href="#legales">Avisos legales</a>
+    </div>
+    <div class="nav-actions">
+      <a class="btn primary btn.play" href="#descargas">Descargar Klester</a>
+    </div>
+  </nav>
+
+  <!-- INICIO -->
+  <section class="active" id="inicio">
+    <div class="hero rise" style="--d:60ms">
+      <div class="hero-text">
+        <div class="chips">
+          <span class="pill accent">Minecraft Java Edition</span>
+          <span class="pill">Launcher oficial</span>
+          <span class="pill">1.7 → 26.3</span>
+        </div>
+        <h1>Klester<br><span>Client</span></h1>
+        <p class="lead">El launcher de Minecraft Java Edition que prepara tu juego según cómo juegas. Gestión de instancias, mods, versiones y todo listo para jugar en un par de clics.</p>
+        <div class="hero-actions">
+          <a class="btn primary btn.play" href="#descargas"><svg class="ic sm"><use href="#i-play"/></svg><span>Descargar</span></a>
+          <a class="btn" href="#caracteristicas">Ver características</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <svg class="crystal"><use href="#i-crystal"/></svg>
+      </div>
+    </div>
+    <div class="stats rise" style="--d:140ms">
+      <span><b>0 ms</b> de latencia añadida</span>
+      <span><b>∞</b> instancias independientes</span>
+      <span><b>0</b> hacks ni ventajas ilegales</span>
+      <span><b>Java 21</b> soporte nativo</span>
+    </div>
+  </section>
+
+  <!-- CARACTERÍSTICAS -->
+  <section id="caracteristicas">
+    <div class="sect rise" style="--d:60ms">
+      <h2>Características</h2>
+      <p class="dim">Todo lo que necesitas para lanzar, organizar y jugar a Minecraft Java Edition sin complicaciones.</p>
+      <div class="grid">
+        <article class="feat card rise" style="--d:120ms;--h:260">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-layers"/></svg>
+          <h3>Gestión de instancias</h3>
+          <p>Cada instancia vive en su propia carpeta, aislada del resto. Mods, texturas, shaders y mundos nunca se mezclan entre ellas.</p>
+          <ul>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Carpetas independientes por instancia</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Cambia de instancia al instante</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Elimina, duplica o renombra cuando quieras</li>
+          </ul>
+        </article>
+        <article class="feat card rise" style="--d:160ms;--h:300">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-cpu"/></svg>
+          <h3>Versiones</h3>
+          <p>Desde la 1.7 hasta la 26.3. Cada versión se descarga e instala por separado, con su propio loader y configuración.</p>
+          <ul>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Clásicas (1.7 – 1.12)</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Modernas (1.13 – 1.21)</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Nueva numeración (26.x)</li>
+          </ul>
+        </article>
+        <article class="feat card rise" style="--d:200ms;--h:200">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-box"/></svg>
+          <h3>Mods y modpacks</h3>
+          <p>Instala mods uno a uno o importa packs enteros en formato .mrpack desde Modrinth App. Klester resuelve dependencias y los coloca donde corresponde.</p>
+          <ul>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Fabric, Forge, NeoForge y Quilt</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Importación de .mrpack</li>
+            <li><svg class="ic sm"><use href="#i-check"/></svg>Texturas, shaders y mapas incluidos</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <div class="sect rise" style="--d:260ms">
+      <h2>Diseñado para cómo juegas</h2>
+      <p class="dim">Según tu estilo, Klester sugiere los mods y packs adecuados. Ningún hack, ningún programa que dé ventaja ilegal.</p>
+      <div class="grid">
+        <article class="feat card rise" style="--d:300ms;--h:280">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-swords"/></svg>
+          <h3>PvP</h3>
+          <p>FPS estables, utilidades permitidas y zonas de práctica para entrenar combate.</p>
+        </article>
+        <article class="feat card rise" style="--d:340ms;--h:240">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-shield"/></svg>
+          <h3>PvE</h3>
+          <p>Minimapas, información de mobs e inventario ágil para enfrentar jefes y mazmorras.</p>
+        </article>
+        <article class="feat card rise" style="--d:380ms;--h:220">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-leaf"/></svg>
+          <h3>Survival</h3>
+          <p>Waypoints, distancia de visión extendida y comodidades para explorar y construir.</p>
+        </article>
+        <article class="feat card rise" style="--d:420ms;--h:320">
+          <div class="cover"></div>
+          <svg class="oi"><use href="#i-bolt"/></svg>
+          <h3>Redstone</h3>
+          <p>Esquemas en pantalla, medición de ticks y herramientas de depuración para máquinas y granjas.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAPTURAS -->
+  <section id="capturas">
+    <div class="sect rise" style="--d:60ms">
+      <h2>Capturas</h2>
+      <p class="dim">Vista previa del launcher y de su panel de instancias.</p>
+      <div class="gallery">
+        <figure class="gcap card rise" style="--d:100ms;--h:260">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Inicio de sesión</h4>
+            <p>Entra con tu cuenta de Microsoft y verifica tu licencia de Java Edition.</p>
+          </div>
+        </figure>
+        <figure class="gcap card rise" style="--d:160ms;--h:300">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Cuestionario de estilo</h4>
+            <p>Elige cómo juegas (PvP, PvE, Survival o Redstone) y la versión que quieres.</p>
+          </div>
+        </figure>
+        <figure class="gcap card rise" style="--d:220ms;--h:200">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Mis instancias</h4>
+            <p>Todas tus instancias en una vista, cada una con sus mods y su carpeta propia.</p>
+          </div>
+        </figure>
+        <figure class="gcap card rise" style="--d:280ms;--h:340">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Explorar catálogo</h4>
+            <p>Mods, texturas, shaders y mapas organizados por categoría con búsqueda.</p>
+          </div>
+        </figure>
+        <figure class="gcap card rise" style="--d:340ms;--h:280">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Instalación animada</h4>
+            <p>Progreso paso a paso mientras se prepara tu cliente listo para jugar.</p>
+          </div>
+        </figure>
+        <figure class="gcap card rise" style="--d:400ms;--h:240">
+          <div class="thumb"></div>
+          <div class="body">
+            <h4>Ajustes del launcher</h4>
+            <p>Memoria asignada, cuenta conectada y opciones de arranque del juego.</p>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- DESCARGAS -->
+  <section id="descargas">
+    <div class="sect rise" style="--d:60ms">
+      <h2>Descargas</h2>
+      <p class="dim">Elige la versión del launcher que mejor se adapte a tu sistema. Todas son para Minecraft Java Edition.</p>
+      <div class="versions">
+        <div class="vrow rise" style="--d:100ms">
+          <span class="tag">Windows</span>
+          <div class="bar"><i style="width:100%"></i></div>
+          <div class="right"><span class="dim">klester-setup.exe</span> <span class="pill sm accent">64 bits</span></div>
+          <a class="btn sm primary" href="#"><svg class="ic sm"><use href="#i-download"/></svg>Descargar</a>
+        </div>
+        <div class="vrow rise" style="--d:160ms">
+          <span class="tag">macOS</span>
+          <div class="bar"><i style="width:95%"></i></div>
+          <div class="right"><span class="dim">klester.dmg</span> <span class="pill sm accent">Universal</span></div>
+          <a class="btn sm primary" href="#"><svg class="ic sm"><use href="#i-download"/></svg>Descargar</a>
+        </div>
+        <div class="vrow rise" style="--d:220ms">
+          <span class="tag">Linux</span>
+          <div class="bar"><i style="width:90%"></i></div>
+          <div class="right"><span class="dim">klester.tar.gz</span> <span class="pill sm accent">x64</span></div>
+          <a class="btn sm primary" href="#"><svg class="ic sm"><use href="#i-download"/></svg>Descargar</a>
+        </div>
+        <div class="vrow rise" style="--d:280ms">
+          <span class="tag">Portable</span>
+          <div class="bar"><i style="width:85%"></i></div>
+          <div class="right"><span class="dim">klester-portable.zip</span> <span class="pill sm accent">Sin instalar</span></div>
+          <a class="btn sm primary" href="#"><svg class="ic sm"><use href="#i-download"/></svg>Descargar</a>
+        </div>
+      </div>
+      <p class="mute" style="margin-top:14px;font-size:12.5px">¿Qué versión elegir? Windows es la más probada. La versión portable no requiere instalación y cabe en un USB.</p>
+    </div>
+  </section>
+
+  <!-- CONTACTO -->
+  <section id="contacto">
+    <div class="contact">
+      <div class="card rise" style="--d:60ms">
+        <h3>Soporte</h3>
+        <div class="row">
+          <svg class="ic"><use href="#i-mail"/></svg>
+          <div class="txt">
+            <b>Escribenos al soporte</b>
+            <a class="email" href="mailto:klesterclientsupport@gmail.com">klesterclientsupport@gmail.com</a>
+          </div>
+        </div>
+        <p class="dim" style="margin:0;font-size:13px">Dudas con la instalación, cuentas o cuentas premium. Responderemos lo antes posible.</p>
+        <div class="socials">
+          <a class="social" href="#" aria-label="Discord"><svg class="ic sm"><use href="#i-user"/></svg></a>
+          <a class="social" href="#" aria-label="GitHub"><svg class="ic sm"><use href="#i-ext"/></svg></a>
+          <a class="social" href="#" aria-label="Twitter"><svg class="ic sm"><use href="#i-bolt"/></svg></a>
+        </div>
+      </div>
+      <div class="card rise" style="--d:120ms">
+        <h3>Cuenta y licencia</h3>
+        <div class="row">
+          <svg class="ic"><use href="#i-key"/></svg>
+          <div class="txt">
+            <b>Solo Java Edition</b>
+            <span>Klester Client solo admite cuentas premium con Minecraft: Java Edition.</span>
+          </div>
+        </div>
+        <div class="row">
+          <svg class="ic"><use href="#i-clock"/></svg>
+          <div class="txt">
+            <b>Horario de soporte</b>
+            <span>Lunes a viernes, 09:00 – 18:00 (hora local)</span>
+          </div>
+        </div>
+        <div class="row">
+          <svg class="ic"><use href="#i-lock"/></svg>
+          <div class="txt">
+            <b>Mensaje seguro</b>
+            <span>No compartas tu contraseña por correo. El soporte nunca te la pedirá.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AVISOS LEGALES -->
+  <section id="legales">
+    <div class="legal rise" style="--d:60ms">
+      <div class="card">
+        <h3>Avisos legales</h3>
+        <p>Klester Client es un launcher independiente para Minecraft Java Edition. No está afiliado con Mojang Studios ni con Microsoft Corporation. Minecraft es una marca registrada de Mojang Synergies AB.</p>
+        <h3 style="margin-top:18px">EULA y políticas de uso</h3>
+        <p>Al descargar y usar Klester Client aceptas los siguientes términos:</p>
+        <ul>
+          <li><svg class="ic sm"><use href="#i-check"/></svg>Klester Client no incluye hacks, clientes trucha ni programas que otorguen ventaja ilegal en servidores multijugador.</li>
+          <li><svg class="ic sm"><use href="#i-check"/></svg>Cada usuario es responsable de cumplir las reglas de los servidores en los que juegue.</li>
+          <li><svg class="ic sm"><use href="#i-check"/></svg>El uso de mods y modpacks queda sujeto a las licencias de sus respectivos autores.</li>
+          <li><svg class="ic sm"><use href="#i-check"/></svg>Klester Client no se hace responsable de pérdidas de datos ni de daños derivados del uso del software.</li>
+          <li><svg class="ic sm"><use href="#i-check"/></svg>Queda prohibida la redistribución modificada del launcher sin autorización expresa.</li>
+        </ul>
+        <p class="mute" style="margin-top:18px;font-size:12px">© 2026 Klester Client. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="small">Klester Client · Launcher para Minecraft Java Edition</span>
+    <div class="links">
+      <a href="#legales">Avisos legales</a>
+      <a href="#contacto">Contacto</a>
+      <a href="#descargas">Descargas</a>
+    </div>
+    <span class="small mono">klesterclientsupport@gmail.com</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const navLinks = document.querySelectorAll('.nav-link');
+  const sections = document.querySelectorAll('section');
+
+  function show(hash){
+    let id = hash.replace('#','') || 'inicio';
+    sections.forEach(s=>{s.classList.remove('active');});
+    const target = document.getElementById(id);
+    if(target) target.classList.add('active');
+    navLinks.forEach(a=>{a.setAttribute('aria-current', a.getAttribute('href') === '#'+id ? 'page' : 'false');});
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  navLinks.forEach(a=>{
+    a.addEventListener('click',e=>{
+      e.preventDefault();
+      show(a.getAttribute('href'));
+    });
+  });
+
+  // inicial según hash
+  if(location.hash) show(location.hash);
+
+  // scroll reveal
+  const observer = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        entry.target.classList.add('visible');
+      }
+    });
+  },{threshold:0.12});
+  document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+})();
+</script>
+</body>
+</html>
