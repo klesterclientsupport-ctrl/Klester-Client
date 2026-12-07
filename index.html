@@ -553,10 +553,8 @@ footer .mono{letter-spacing:0}
     });
   });
 
-  // inicial según hash
   if(location.hash) show(location.hash);
 
-  // scroll reveal
   const observer = new IntersectionObserver((entries)=>{
     entries.forEach(entry=>{
       if(entry.isIntersecting){
